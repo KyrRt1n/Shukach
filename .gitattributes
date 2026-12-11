@@ -1,0 +1,4 @@
+# LF everywhere: tests and fixtures read the same bytes on Windows and in CI
+* text=auto eol=lf
+*.png binary
+*.jpg binary

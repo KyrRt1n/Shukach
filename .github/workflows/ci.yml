@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Typecheck, tests, build (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22.18 is the oldest Node that runs the TypeScript server directly (package.json engines)
+        node: ["22.18", "24"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+        env:
+          # the same answers on any runner: dates ("сьогодні", "вчора") and formatting must not depend on the machine
+          TZ: Europe/Kyiv
+      - run: npm run build
+
+  docker:
+    name: Docker image starts and answers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: check
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t shukach:ci .
+      - name: Smoke test
+        run: |
+          docker run -d --name shukach -p 8080:8080 shukach:ci
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:8080/api/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:8080/api/health | grep -q '"ok":true'
+          # the built UI is served, with security headers
+          curl -fsSI http://localhost:8080/ | tee /tmp/headers
+          grep -qi '^content-security-policy:' /tmp/headers
+          # an unknown API route is a 404, not the SPA
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/nope)" = 404
+      - name: Container logs
+        if: always()
+        run: docker logs shukach || true

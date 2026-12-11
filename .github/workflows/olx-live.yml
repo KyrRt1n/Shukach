@@ -1,0 +1,26 @@
+# Shukach scrapes OLX pages: this catches OLX changing its page layout before visitors do.
+# OLX may block GitHub's datacenter IPs (403); a failure here is a signal to look, not proof of a bug.
+name: OLX live check
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/live-olx.test.ts
+        env:
+          LIVE: "1"
