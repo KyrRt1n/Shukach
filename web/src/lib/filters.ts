@@ -32,6 +32,27 @@ function accessoryIsSubject(title: string, term: string, qTerms: string[]): bool
   return !BONUS_AFTER.test(title.slice(hit.end, hit.end + 24));
 }
 
+/** "батарея 100%", "акб: 89 %", "екран — 95%": a stat of the product, not a part for sale */
+const STAT_AFTER = /^\s*[:\-–—]?\s*\d+([.,]\d+)?\s*%/u;
+
+/** a leading part word: before every query word, or among the first words when there are none */
+function partLeadsTitle(title: string, term: string, qTerms: string[]): boolean {
+  const hit = affirmedTermAt(title, term);
+  // terms are stems ("батаре"): look past the rest of the word for the percentage
+  if (!hit || STAT_AFTER.test(title.slice(hit.end).replace(/^[\p{L}\p{N}]*/u, ""))) return false;
+  const anchors = qTerms.map((q) => termAt(title, q)).filter((a) => a != null);
+  // no query to anchor on: only the first word or two ("Оригінальний акумулятор …")
+  if (!anchors.length) return wordCount(title.slice(0, hit.index)) < 2;
+  return hit.index < Math.min(...anchors.map((a) => a.index));
+}
+
+type Mode = "body" | "subject" | "leading";
+const MATCHERS: Record<Mode, (title: string, body: string, t: string, qTerms: string[]) => boolean> = {
+  body: (_title, body, t) => hasAffirmedTerm(body, t),
+  subject: (title, _body, t, qTerms) => accessoryIsSubject(title, t, qTerms),
+  leading: (title, _body, t, qTerms) => partLeadsTitle(title, t, qTerms),
+};
+
 export type Sort = "smart" | "price_asc" | "price_desc" | "newest";
 
 export interface Filters {
@@ -175,7 +196,12 @@ function quantile(sorted: number[], q: number, up = false) {
 export function applyFilters(items: Listing[], f: Filters, query: string, lists: UserLists, now = Date.now()): FilterResult {
   const qTerms = queryTerms(query);
   const qKits = kitsOf(norm(query, false));
-  const presetTerms = f.presets.flatMap((id) => (PRESET_BY_ID[id]?.terms ?? []).map((t) => [id, t, !!PRESET_BY_ID[id]?.subject] as const));
+  const presetTerms = f.presets.flatMap((id) => {
+    const p = PRESET_BY_ID[id];
+    if (!p) return [];
+    const mode: Mode = p.subject ? "subject" : "body";
+    return [...p.terms.map((t) => [id, t, mode] as const), ...(p.leading ?? []).map((t) => [id, t, "leading" as Mode] as const)];
+  });
   const hidden: FilterResult["hidden"] = [];
 
   // stage 1: content filters (independent of facets/price)
@@ -216,9 +242,7 @@ export function applyFilters(items: Listing[], f: Filters, query: string, lists:
     }
 
     // a preset word that is part of the query itself is not junk ("чохол iphone" search)
-    const hitPreset = presetTerms.find(
-      ([, t, subject]) => (subject ? accessoryIsSubject(title, t, qTerms) : hasAffirmedTerm(body, t)) && !qTerms.some((q) => hasTerm(norm(t), q)),
-    );
+    const hitPreset = presetTerms.find(([, t, mode]) => MATCHERS[mode](title, body, t, qTerms) && !qTerms.some((q) => hasTerm(norm(t), q)));
     if (hitPreset) {
       drop(`preset:${hitPreset[0]}`, hitPreset[1]);
       continue;

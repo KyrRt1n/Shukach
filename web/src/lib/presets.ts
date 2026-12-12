@@ -12,6 +12,12 @@ export interface Preset {
    * "Чохол для AirPods Pro 2" / "iPhone 13 чохол", not "AirPods Pro 2 + чохол у подарунок".
    */
   subject?: boolean;
+  /**
+   * Words that are a part for sale only when they lead the title, before the model:
+   * "Оригінальний акумулятор iPhone 13" is a battery, "iPhone 13, акумулятор 89%" is a phone.
+   * Title only; a percentage right after the word ("батарея 100%") is a stat, never the subject.
+   */
+  leading?: string[];
 }
 
 export const PRESETS: Preset[] = [
@@ -98,6 +104,7 @@ export const PRESETS: Preset[] = [
       "мікросхем",
       "микросхем",
     ],
+    leading: ["акумулятор", "аккумулятор", "батаре", "акб!", "дисплей", "екран", "экран", "корпус", "кришк", "крышк", "камер"],
   },
   {
     id: "buying",

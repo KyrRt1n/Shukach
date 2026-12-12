@@ -198,3 +198,68 @@ test("near misses: exact / number / word-start rules keep these out", () => {
   ];
   for (const [title, why] of cases) assert.deepEqual(caughtBy(title), [], `"${title}": ${why}`);
 });
+
+// ---------------------------------------------------------------------------
+// parts that lead the title ("Акумулятор iPhone 13") vs a phone that mentions them ("iPhone 13, батарея 90%")
+
+const partsOnly = (titles: string[], q: string, description = "") =>
+  applyFilters(
+    titles.map((t) => ({ ...item(t), description })),
+    { ...DEFAULT_FILTERS, presets: ["parts"], dedupe: false, strictTitle: false },
+    q,
+    lists,
+  );
+
+test("parts: a battery / screen / housing named before the model is a part for sale", () => {
+  const parts = [
+    "Оригінальний акумулятор Iphone 13",
+    "Акумулятор iPhone 13 2406 mAh",
+    "Аккумулятор для iPhone 13",
+    "Батарея iPhone 13 нова",
+    "АКБ iPhone 13",
+    "Екран iPhone 13 з дефектами",
+    "Дисплей iPhone 13 OLED",
+    "Корпус iPhone 13 зелений",
+    "Задня кришка iPhone 13",
+    "Камера iPhone 13 основна",
+  ];
+  const res = partsOnly(parts, "iphone 13");
+  assert.deepEqual(
+    res.visible.map((l) => l.title),
+    [],
+  );
+  assert.ok(res.hidden.every((h) => h.reason === "preset:parts"));
+});
+
+test("parts: the same words after the model, as a stat, negated, or in the description keep the phone", () => {
+  const phones = [
+    "iPhone 13 128GB, акумулятор 89%",
+    "iPhone 13 батарея 90%",
+    "Iphone 13 128 ідеальний екран",
+    "iPhone 13 без дефектів екрану",
+    "Батарея 100% iPhone 13 128",
+    "Акб: 87 % iPhone 13",
+    "iPhone 13 (камера працює ідеально)",
+  ];
+  const res = partsOnly(phones, "iphone 13", "Новий акумулятор, замінений екран, корпус без подряпин");
+  assert.deepEqual(
+    res.hidden.map((h) => `${h.item.title} (${h.term})`),
+    [],
+  );
+});
+
+test("parts: searching for the part itself shows it", () => {
+  const res = partsOnly(["Акумулятор iPhone 13 2406 mAh", "Екран iPhone 13 з дефектами"], "акумулятор iphone 13");
+  assert.deepEqual(
+    res.visible.map((l) => l.title),
+    ["Акумулятор iPhone 13 2406 mAh"],
+  );
+});
+
+test("parts: without a query only the first word or two count", () => {
+  const res = partsOnly(["Акумулятор Makita 18V", "Оригінальний акумулятор Makita", "Шуруповерт Makita 18V два акумулятори"], "");
+  assert.deepEqual(
+    res.visible.map((l) => l.title),
+    ["Шуруповерт Makita 18V два акумулятори"],
+  );
+});
