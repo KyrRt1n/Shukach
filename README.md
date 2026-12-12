@@ -23,14 +23,52 @@
 - **monoмаркет.** Після входу в mono (кнопка в шапці) пошук іде і по monoмаркету. monoбазар коннектор mono шукати не дає, лише керувати своїми оголошеннями ([деталі](docs/research/05-mono-tools.md)).
 - **Посилання на пошук.** Усі фільтри зберігаються в URL.
 
-## Запуск
+## Запуск у себе
 
-Потрібен Node.js 22.18+ (сервер запускає TypeScript напряму).
+1. Встановіть [Node.js](https://nodejs.org) 22.18 або новіший (поточна LTS підійде)
+2. Завантажте [код](https://github.com/KyrRt1n/Shukach/archive/refs/heads/main.zip): **Code → Download ZIP** угорі цієї сторінки і розпакуйте архів
+3. Відкрийте термінал у розпакованій папці
+4. Встановіть залежності й зберіть інтерфейс (один раз):
+
+   ```bash
+   npm install
+   npm run build
+   ```
+
+5. Запустіть сервер:
+
+   ```bash
+   npm start
+   ```
+
+6. Відкрийте http://localhost:8787.
+
+Зупинити сервер можна через Ctrl+C. Наступного разу вистачить `npm start`; після оновлення коду повторіть крок 4.
+
+Вхід у mono працює й локально: кнопка в шапці відкриє сторінку входу mono. Токени зберігаються в папці `data/` поруч із кодом. Нікому її не передавайте.
+
+> **Для Windows.** - Якщо PowerShell пише, що виконання скриптів вимкнено, виконайте ті самі команди в «Командному рядку» (cmd).
+
+### Через Docker
+
+Node.js не потрібен, лише [Docker](https://www.docker.com/products/docker-desktop/):
+
+```bash
+docker build -t shukach .
+docker run -p 8080:8080 -v shukach-data:/app/data shukach
+```
+
+Далі відкрийте http://localhost:8080. Том `shukach-data` зберігає вхід у mono між перезапусками.
+
+## Розробка
 
 ```bash
 npm install
-npm run dev        # API :8787 + Vite :5783
-npm test           # ~550 тестів: парсер OLX, API, mono, фільтри, компоненти (~2 с)
+npm run dev        # API :8787 + Vite :5783 з гарячим перезавантаженням
+npm test           # ~560 тестів: парсер OLX, API, mono, фільтри, компоненти (~2 с)
+npm run typecheck  # TypeScript
+npm run lint       # ESLint
+npm run format     # Prettier (format:check — лише перевірка)
 ```
 
 Живий тест проти справжнього OLX (перевіряє, чи OLX не змінив верстку):
@@ -39,22 +77,9 @@ npm test           # ~550 тестів: парсер OLX, API, mono, фільт�
 LIVE=1 node --test tests/live-olx.test.ts      # PowerShell: $env:LIVE=1; node --test tests/live-olx.test.ts
 ```
 
-```bash
-npm run lint           # ESLint
-npm run format         # Prettier (format:check — лише перевірка)
-```
-
 CI (GitHub Actions): typecheck, ESLint, Prettier, тести на Node 22.18 і 24, збірка, Docker-образ зі smoke-тестом. Живий тест OLX іде щопонеділка окремим workflow.
 
-Production:
-
-```bash
-npm run build && npm start         # http://localhost:8787
-# або
-docker build -t shukach . && docker run -p 8080:8080 shukach
-```
-
-### Деплой, щоб інші могли подивитись
+## Деплой
 Підійде будь-який хостинг Docker-образів: Render, Fly.io, Railway або VPS.
 
 | Змінна | Призначення |
